@@ -30,6 +30,11 @@ export function lookup_open_view(params = {}) {
   return true;
 }
 
+/** @param {Pick<import('jsbrains/smart-types').LookupActionContext, 'plugin'|'editor'>} context */
+function get_selection_params({ plugin, editor }) {
+  return { plugin, query: sanitize_query(editor?.getSelection?.()) };
+}
+
 export const commands = {
   'smart-lookup-view': {
     name: 'Open: Lookup view',
@@ -59,13 +64,7 @@ export const commands = {
       return plugin.manifest.id === 'smart-lookup';
     },
 
-    /** @param {import('jsbrains/smart-types').LookupActionContext} context */
-    params({ plugin, editor }) {
-      return {
-        plugin,
-        query: sanitize_query(editor?.getSelection?.()),
-      };
-    },
+    params: get_selection_params,
 
     /** @param {import('jsbrains/smart-types').LookupActionContext} context */
     get_scope({ env }) {
@@ -79,15 +78,28 @@ export const commands = {
   },
 };
 
-export const menus = {
-  'lookup:editor_menu': {
-    title: 'Search selection with Smart Lookup',
-    icon: 'smart-lookup',
+const selection_command = commands[LOOKUP_SELECTION_COMMAND_ID];
 
-    /** @param {import('jsbrains/smart-types').LookupActionContext} context */
-    when({ params }) {
-      return Boolean(params.query);
+export const menus = {
+  'obsidian:link-menu': {
+    title: 'Search link target with Smart Lookup',
+    icon: 'smart-lookup',
+    hotkey: '',
+    get_scope: selection_command.get_scope,
+    params({ plugin, native }) {
+      const name = native.file ? '' : native.link_path.split('/').pop().replace(/\.md$/i, '');
+      return { plugin, query: sanitize_query(name) };
     },
+    when: selection_command.when,
+  },
+  'obsidian:editor-menu': {
+    title: selection_command.name,
+    icon: 'smart-lookup',
+    get_scope: selection_command.get_scope,
+    params({ plugin, native }) {
+      return get_selection_params({ plugin, editor: native.editor });
+    },
+    when: selection_command.when,
   },
 };
 

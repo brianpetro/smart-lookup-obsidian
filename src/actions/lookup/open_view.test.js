@@ -3,7 +3,8 @@ import {
   register_command_actions,
 } from 'obsidian-smart-env/src/utils/command_actions.js';
 import {
-  build_menu,
+  build_native_menu,
+  collect_native_menus,
 } from 'obsidian-smart-env/src/utils/menu_actions.js';
 import {
   commands,
@@ -166,22 +167,19 @@ test('selection editor menu opens Lookup with the highlighted query', async (t) 
   env.lookup_lists = lookup_lists;
 
   const plugin = {
+    manifest: { id: 'smart-lookup' },
     open_lookup_view(params) {
       opened.push(params);
     },
   };
   const menu = create_menu();
 
-  build_menu(
-    env,
-    'lookup:editor_menu',
-    menu,
-    lookup_lists,
-    {
-      plugin,
-      query: 'highlighted text',
-    },
+  env.smart_env_configs = { lookup: { main: plugin, opts: env.config } };
+  const entries = collect_native_menus(env).get('editor-menu');
+  const build = (target, selection) => build_native_menu(
+    env, 'obsidian:editor-menu', target, entries, { editor: { getSelection: () => selection } },
   );
+  build(menu, '  highlighted text  ');
 
   t.is(menu.items.length, 1);
   t.is(menu.items[0].title, 'Search selection with Smart Lookup');
@@ -191,20 +189,11 @@ test('selection editor menu opens Lookup with the highlighted query', async (t) 
   await menu.items[0].click();
 
   t.deepEqual(opened, [{
-    event_source: 'menu:lookup:editor_menu:lookup_open_view',
+    event_source: 'menu:obsidian:editor-menu:lookup_open_view',
     query: 'highlighted text',
   }]);
 
   const empty_menu = create_menu();
-  build_menu(
-    env,
-    'lookup:editor_menu',
-    empty_menu,
-    lookup_lists,
-    {
-      plugin,
-      query: '',
-    },
-  );
+  build(empty_menu, '  ');
   t.is(empty_menu.items.length, 0);
 });
