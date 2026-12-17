@@ -34,7 +34,7 @@ export default class SmartLookupPlugin extends SmartPlugin {
 
   onunload() {
     // console.log('Unloading Smart Lookup plugin');
-    this.notices?.unload();
+    this._notices?.unload(); // The environment owns shared notices.
     this.env?.unload_main?.(this);
   }
 
@@ -53,6 +53,8 @@ export default class SmartLookupPlugin extends SmartPlugin {
   }
 
   async initialize() {
+    // Wait for real activation before opening release notes in a temporary runtime.
+    if (this.env?.plugin_states?.[this.manifest.id] === 'deferred') return;
     await this.SmartEnv.wait_for({ loaded: true });
     this.register_command_actions();
     this.register_editor_menu();
