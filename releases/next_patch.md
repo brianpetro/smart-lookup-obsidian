@@ -18,3 +18,8 @@ Added: new buttons for history navigation and refresh functionalities.
 
 
 Improved: rearrange onload method to register ribbon actions before layout initialization (resolved: preserve ribbon icon ordering)
+
+
+- Right-click links to notes that don't exist yet to discover related notes without creating a new one.
+- Search using the linked note's name, even when the link has a custom display name or points to a heading.
+- Fixed the keyboard shortcut displayed when right-clicking selected text.
