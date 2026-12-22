@@ -28,7 +28,7 @@ export default class SmartLookupPlugin extends SmartPlugin {
     this.addSettingTab(new this.LookupSettingsTab(this.app, this, 'smart-lookup'));
     this.register_item_views({ skip_command_registration: true });
     this.register_ribbon_actions();
-    this.app.workspace.onLayoutReady(this.initialize.bind(this));
+    this.initialize_on_layout_ready();
   }
 
   onunload() {
