@@ -31,3 +31,6 @@ Refactor: replace onLayoutReady call with initialize_on_layout_ready method
 - Open Smart Lookup immediately from the ribbon or command palette.
 - Search selected text directly from a note, preserving your selection while Smart Lookup loads.
 - Restored Lookup tabs no longer trigger a full environment load at startup.
+
+
+Add icon property to commands for lookup view and selection
