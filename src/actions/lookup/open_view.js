@@ -39,6 +39,7 @@ export const commands = {
   'smart-lookup-view': {
     before_load: true,
     name: 'Open: Lookup view',
+    icon: 'smart-lookup',
 
     /** @param {import('jsbrains/smart-types').LookupActionContext} context */
     register_when({ plugin }) {
@@ -59,6 +60,7 @@ export const commands = {
   [LOOKUP_SELECTION_COMMAND_ID]: {
     before_load: true,
     name: 'Search selection with Smart Lookup',
+    icon: 'smart-lookup',
     context: 'editor',
 
     /** @param {import('jsbrains/smart-types').LookupActionContext} context */
