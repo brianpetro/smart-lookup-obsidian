@@ -25,15 +25,16 @@ export default class SmartLookupPlugin extends SmartPlugin {
 
   onload() {
     this.SmartEnv.create(this, this.smart_env_config);
+    if (!this.is_registered) return;
     this.addSettingTab(new this.LookupSettingsTab(this.app, this, 'smart-lookup'));
     this.register_item_views({ skip_command_registration: true });
-    this.register_ribbon_actions();
     this.initialize_on_layout_ready();
   }
 
   onunload() {
     // console.log('Unloading Smart Lookup plugin');
     this._notices?.unload(); // The environment owns shared notices.
+    // Drop this fallback once all supported hosts attach cleanup in SmartEnv.create().
     this.env?.unload_main?.(this);
   }
 
@@ -41,7 +42,7 @@ export default class SmartLookupPlugin extends SmartPlugin {
     // Wait for real activation before opening release notes in a temporary runtime.
     if (this.env?.plugin_states?.[this.manifest.id] === 'deferred') return;
     await this.SmartEnv.wait_for({ loaded: true });
-    this.register_command_actions();
+    if (!this.is_registered) return;
     await this.check_for_updates();
   }
 }

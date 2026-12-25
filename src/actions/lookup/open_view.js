@@ -37,6 +37,7 @@ function get_selection_params({ plugin, editor }) {
 
 export const commands = {
   'smart-lookup-view': {
+    before_load: true,
     name: 'Open: Lookup view',
 
     /** @param {import('jsbrains/smart-types').LookupActionContext} context */
@@ -56,6 +57,7 @@ export const commands = {
   },
 
   [LOOKUP_SELECTION_COMMAND_ID]: {
+    before_load: true,
     name: 'Search selection with Smart Lookup',
     context: 'editor',
 
@@ -105,6 +107,7 @@ export const menus = {
 
 export const ribbon_icons = {
   lookup: {
+    before_load: true,
     icon_name: 'smart-lookup',
     description: 'Smart Lookup: Open lookup view',
 
