@@ -4,6 +4,7 @@ import { render_settings_config } from 'obsidian-smart-env/src/utils/render_sett
 const render_lookup_settings_config = /** @type {import('jsbrains/smart-types').LookupRenderSettingsConfig} */ (render_settings_config);
 
 export class SmartLookupSettingsTab extends SmartPluginSettingsTab {
+  static settings_after_init = true;
 
   /** @param {HTMLElement} container */
   async render_plugin_settings(container) {
