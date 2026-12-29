@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { build_menu } from 'obsidian-smart-env/src/utils/menu_actions.js';
 import { lookup_open_help, menus as help_menus } from '../../actions/lookup/open_help.js';
 import { lookup_open_settings, menus as settings_menus } from '../../actions/lookup/open_settings.js';
@@ -22,7 +23,7 @@ function load_post_process(export_name = 'post_process', file_name = 'item_view.
     .replace(/\bexport\s+(?=(?:async\s+)?function)/g, '')
     .concat('\nmodule.exports = { post_process, build_html, build_lookup_list_menu };\n')
   ;
-  const context = vm.createContext({
+  const context = {
     module: { exports: {} },
     exports: {},
     activeWindow: {},
@@ -42,10 +43,11 @@ function load_post_process(export_name = 'post_process', file_name = 'item_view.
     },
     show_menu() {},
     ...overrides,
-  });
+  };
 
-  const script = new vm.Script(source, { filename: file_path });
-  script.runInContext(context);
+  // Keep presenter values in the same realm as strict assertions.
+  const load = vm.compileFunction(source, Object.keys(context), { filename: file_path });
+  load(...Object.values(context));
   return context.module.exports[export_name];
 }
 
@@ -162,7 +164,7 @@ async function flush_async() {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-test('Lookup view shows querying status until the results action resolves', async (t) => {
+test('Lookup view shows querying status until the results action resolves', async () => {
   const post_process = load_post_process();
   const elements = create_lookup_view_elements();
   const results_deferred = create_deferred();
@@ -192,8 +194,8 @@ test('Lookup view shows querying status until the results action resolves', asyn
       },
       smart_components: {
         async render_component(component_key, item, params) {
-          t.is(component_key, 'lookup_v3_list');
-          t.is(item, lookup_list);
+          assert.equal(component_key, 'lookup_v3_list');
+          assert.equal(item, lookup_list);
           render_params = params;
           return rendered_list;
         },
@@ -212,26 +214,26 @@ test('Lookup view shows querying status until the results action resolves', asyn
     preventDefault() {},
   });
 
-  t.is(action_calls.length, 1);
-  t.is(action_calls[0].query, 'inspect this query');
-  t.is(elements.list_container.attributes['aria-busy'], 'true');
-  t.true(elements.list_container.inner_html.includes('class="lookup-query-status"'));
-  t.true(elements.list_container.inner_html.includes('Querying...'));
-  t.false(elements.menu_button.disabled);
-  t.true(elements.fold_button.disabled);
+  assert.equal(action_calls.length, 1);
+  assert.equal(action_calls[0].query, 'inspect this query');
+  assert.equal(elements.list_container.attributes['aria-busy'], 'true');
+  assert.equal(elements.list_container.inner_html.includes('class="lookup-query-status"'), true);
+  assert.equal(elements.list_container.inner_html.includes('Querying...'), true);
+  assert.equal(elements.menu_button.disabled, false);
+  assert.equal(elements.fold_button.disabled, true);
 
   results_deferred.resolve(results);
   await flush_async();
 
-  t.is(elements.list_container.attributes['aria-busy'], 'false');
-  t.deepEqual(elements.list_container.children, [rendered_list]);
-  t.is(render_params.results, results);
-  t.is(lookup_list.results, results);
-  t.false(Object.hasOwn(lookup_list.data, 'results'));
-  t.false(elements.menu_button.disabled);
+  assert.equal(elements.list_container.attributes['aria-busy'], 'false');
+  assert.deepEqual(elements.list_container.children, [rendered_list]);
+  assert.equal(render_params.results, results);
+  assert.equal(lookup_list.results, results);
+  assert.equal(Object.hasOwn(lookup_list.data, 'results'), false);
+  assert.equal(elements.menu_button.disabled, false);
 });
 
-test('Lookup view clears querying status and permits retry when the action fails', async (t) => {
+test('Lookup view clears querying status and permits retry when the action fails', async () => {
   const post_process = load_post_process();
   const elements = create_lookup_view_elements();
   const retry_deferred = create_deferred();
@@ -278,28 +280,28 @@ test('Lookup view clears querying status and permits retry when the action fails
     preventDefault() {},
   });
 
-  t.true(elements.list_container.inner_html.includes('Querying...'));
+  assert.equal(elements.list_container.inner_html.includes('Querying...'), true);
   await flush_async();
 
-  t.is(elements.list_container.attributes['aria-busy'], 'false');
-  t.true(elements.list_container.inner_html.includes('role="alert"'));
-  t.true(elements.list_container.inner_html.includes('Submit the lookup again to retry.'));
-  t.false(elements.menu_button.disabled);
-  t.true(elements.fold_button.disabled);
+  assert.equal(elements.list_container.attributes['aria-busy'], 'false');
+  assert.equal(elements.list_container.inner_html.includes('role="alert"'), true);
+  assert.equal(elements.list_container.inner_html.includes('Submit the lookup again to retry.'), true);
+  assert.equal(elements.menu_button.disabled, false);
+  assert.equal(elements.fold_button.disabled, true);
 
   elements.query_form.dispatch('submit', {
     preventDefault() {},
   });
 
-  t.is(action_calls, 2);
-  t.is(elements.list_container.attributes['aria-busy'], 'true');
-  t.true(elements.list_container.inner_html.includes('Querying...'));
+  assert.equal(action_calls, 2);
+  assert.equal(elements.list_container.attributes['aria-busy'], 'true');
+  assert.equal(elements.list_container.inner_html.includes('Querying...'), true);
 
   retry_deferred.resolve([]);
   await flush_async();
 });
 
-test('Lookup view submits an initial query supplied by an opening action', async (t) => {
+test('Lookup view submits an initial query supplied by an opening action', async () => {
   const post_process = load_post_process();
   const elements = create_lookup_view_elements();
   const results_deferred = create_deferred();
@@ -352,34 +354,34 @@ test('Lookup view submits an initial query supplied by an opening action', async
     },
   );
 
-  t.is(elements.query_input.value, 'highlighted text');
-  t.is(elements.query_input.validation_message, '');
-  t.false(elements.submit_btn.disabled);
-  t.is(new_item_calls.length, 1);
-  t.is(new_item_calls[0].query, 'highlighted text');
-  t.is(action_calls.length, 1);
-  t.is(action_calls[0].query, 'highlighted text');
-  t.false(Object.hasOwn(action_calls[0], 'event_source'));
-  t.false(Object.hasOwn(new_item_calls[0], 'event_source'));
-  t.true(elements.list_container.inner_html.includes('Querying...'));
+  assert.equal(elements.query_input.value, 'highlighted text');
+  assert.equal(elements.query_input.validation_message, '');
+  assert.equal(elements.submit_btn.disabled, false);
+  assert.equal(new_item_calls.length, 1);
+  assert.equal(new_item_calls[0].query, 'highlighted text');
+  assert.equal(action_calls.length, 1);
+  assert.equal(action_calls[0].query, 'highlighted text');
+  assert.equal(Object.hasOwn(action_calls[0], 'event_source'), false);
+  assert.equal(Object.hasOwn(new_item_calls[0], 'event_source'), false);
+  assert.equal(elements.list_container.inner_html.includes('Querying...'), true);
 
   results_deferred.resolve([]);
   await flush_async();
 
-  t.deepEqual(elements.list_container.children, [rendered_list]);
-  t.is(elements.list_container.attributes['aria-busy'], 'false');
-  t.is(render_params.event_source, 'command:smart-lookup:smart-lookup-selection');
+  assert.deepEqual(elements.list_container.children, [rendered_list]);
+  assert.equal(elements.list_container.attributes['aria-busy'], 'false');
+  assert.equal(render_params.event_source, 'command:smart-lookup:smart-lookup-selection');
 });
 
 
-test('The optional HyDE button appears only when the Pro workflow is registered', async t => {
+test('The optional HyDE button appears only when the Pro workflow is registered', async () => {
   const build_html = load_post_process('build_html');
   const free_html = await build_html.call(create_component(), { env: { config: { actions: {} } } });
   const pro_html = await build_html.call(create_component(), { env: { config: { actions: { lookup_list_generate_hyde: {} } } } });
-  t.false(free_html.includes('lookup-hyde-submit'));
-  t.true(pro_html.includes('lookup-hyde-submit'));
-  t.true(pro_html.includes('TopK query excerpts'));
-  t.true(pro_html.includes('>Generate HyDE</button>'));
+  assert.equal(free_html.includes('lookup-hyde-submit'), false);
+  assert.equal(pro_html.includes('lookup-hyde-submit'), true);
+  assert.equal(pro_html.includes('TopK query excerpts'), true);
+  assert.equal(pro_html.includes('>Generate HyDE</button>'), true);
 });
 
 function create_pro_view(actions) {
@@ -403,7 +405,7 @@ function create_pro_view(actions) {
   return view;
 }
 
-test('HyDE runs after Lookup with the same query, prevents duplicate clicks, and permits explicit retry', async t => {
+test('HyDE runs after Lookup with the same query, prevents duplicate clicks, and permits explicit retry', async () => {
   const elements = create_lookup_view_elements({ pro: true });
   const deferred = create_deferred();
   const calls = [];
@@ -412,41 +414,41 @@ test('HyDE runs after Lookup with the same query, prevents duplicate clicks, and
     lookup_list_generate_hyde(params, request_context) { calls.push(['hyde', params, request_context]); return deferred.promise; },
   });
   await load_post_process().call(create_component(), view, elements.container);
-  t.true(elements.hyde_btn.disabled);
+  assert.equal(elements.hyde_btn.disabled, true);
   elements.query_input.value = 'same query';
   elements.query_form.dispatch('submit', { preventDefault() {} });
   await flush_async();
   elements.hyde_btn.dispatch('click');
   elements.hyde_btn.dispatch('click');
-  t.deepEqual(calls.map(call => call[0]), ['query', 'hyde']);
-  t.true(elements.hyde_btn.disabled);
-  t.false(Object.hasOwn(calls[1][1], 'is_current'));
-  t.true(calls[1][2].is_current());
+  assert.deepEqual(calls.map(call => call[0]), ['query', 'hyde']);
+  assert.equal(elements.hyde_btn.disabled, true);
+  assert.equal(Object.hasOwn(calls[1][1], 'is_current'), false);
+  assert.equal(calls[1][2].is_current(), true);
   deferred.resolve(['hyde']);
   await flush_async();
-  t.false(elements.hyde_btn.disabled);
-  t.deepEqual(elements.list_container.children, [['hyde']]);
+  assert.equal(elements.hyde_btn.disabled, false);
+  assert.deepEqual(elements.list_container.children, [['hyde']]);
   elements.hyde_btn.dispatch('click');
   await flush_async();
-  t.is(calls.length, 3);
+  assert.equal(calls.length, 3);
 });
 
-test('Automatic input submission remains query-only in Pro', async t => {
+test('Automatic input submission remains query-only in Pro', async () => {
   const elements = create_lookup_view_elements({ pro: true });
   elements.auto_submit_input.checked = true;
   let queries = 0;
   const view = create_pro_view({
     async lookup_list_get_results_query() { queries++; return []; },
-    async lookup_list_generate_hyde() { t.fail('Typing must not call the chat workflow.'); },
+    async lookup_list_generate_hyde() { assert.fail('Typing must not call the chat workflow.'); },
   });
   await load_post_process().call(create_component(), view, elements.container);
   elements.query_input.value = 'typed query';
   elements.query_input.dispatch('input');
   await flush_async();
-  t.is(queries, 1);
+  assert.equal(queries, 1);
 });
 
-test('Editing and restoring text invalidates an older generation without replacing current results', async t => {
+test('Editing and restoring text invalidates an older generation without replacing current results', async () => {
   const elements = create_lookup_view_elements({ pro: true });
   const deferred = create_deferred();
   let request_context;
@@ -457,20 +459,20 @@ test('Editing and restoring text invalidates an older generation without replaci
   await load_post_process().call(create_component(), view, elements.container);
   elements.query_input.value = 'intent';
   elements.hyde_btn.dispatch('click');
-  t.true(request_context.is_current());
+  assert.equal(request_context.is_current(), true);
   elements.query_input.value = 'other';
   elements.query_input.dispatch('input');
   elements.query_input.value = 'intent';
   elements.query_input.dispatch('input');
-  t.false(request_context.is_current());
+  assert.equal(request_context.is_current(), false);
   elements.query_form.dispatch('submit', { preventDefault() {} });
   await flush_async();
   deferred.resolve(['stale-document']);
   await flush_async();
-  t.deepEqual(elements.list_container.children, [['new-query']]);
+  assert.deepEqual(elements.list_container.children, [['new-query']]);
 });
 
-test('A model-loading failure clears the pending state and permits retry', async t => {
+test('A model-loading failure clears the pending state and permits retry', async () => {
   const elements = create_lookup_view_elements({ pro: true });
   let attempts = 0;
   const view = create_pro_view({ async lookup_list_get_results_query() { return []; } });
@@ -482,14 +484,14 @@ test('A model-loading failure clears the pending state and permits retry', async
   elements.query_input.value = 'intent';
   elements.query_form.dispatch('submit', { preventDefault() {} });
   await flush_async();
-  t.true(elements.list_container.inner_html.includes('role="alert"'));
+  assert.equal(elements.list_container.inner_html.includes('role="alert"'), true);
   elements.query_form.dispatch('submit', { preventDefault() {} });
   await flush_async();
-  t.is(attempts, 2);
+  assert.equal(attempts, 2);
 });
 
 
-test('Both presenters and tools use equivalent retrieval inputs without presenter state', async t => {
+test('Both presenters and tools use equivalent retrieval inputs without presenter state', async () => {
   const elements = create_lookup_view_elements();
   const calls = [];
   const view = create_pro_view({
@@ -526,27 +528,27 @@ test('Both presenters and tools use equivalent retrieval inputs without presente
   const expected = {
     query: 'intent', limit: 4, results_collection_key: 'smart_sources', filter: params.filter,
   };
-  t.deepEqual(calls[0], expected);
-  t.deepEqual(scope_params, expected);
-  t.is(render_params.event_source, 'selection');
-  t.is(render_params.view, view);
+  assert.deepEqual(calls[0], expected);
+  assert.deepEqual(scope_params, expected);
+  assert.equal(render_params.event_source, 'selection');
+  assert.equal(render_params.view, view);
 
   const component = { ...create_component(), create_doc_fragment: html => ({ html }) };
   await load_post_process('post_process', 'v3/list.js').call(component, lookup_list, create_element(), {
     ...params, query: calls[0].query, results: undefined,
   });
-  t.deepEqual(calls[1], { ...expected, hypothetical_document: undefined });
+  assert.deepEqual(calls[1], { ...expected, hypothetical_document: undefined });
 
   // Optional undefined fields disappear in the existing shared action normalizer.
   const env = { smart_sources: {}, lookup_lists: {
     results_collection_key: 'smart_sources', new_lookup_list: params => ({ data: { query: params.query } }),
   } };
   const tool_params = project_lookup_list_request({ ...expected, include_content: true }, { env }).params;
-  t.deepEqual(project_lookup_list_request(calls[0], { env }).params, tool_params);
-  t.deepEqual(project_lookup_list_request(calls[1], { env }).params, tool_params);
+  assert.deepEqual(project_lookup_list_request(calls[0], { env }).params, tool_params);
+  assert.deepEqual(project_lookup_list_request(calls[1], { env }).params, tool_params);
 });
 
-test('V3 preserves explicit document inputs and skips retrieval for supplied results', async t => {
+test('V3 preserves explicit document inputs and skips retrieval for supplied results', async () => {
   const calls = [];
   const lookup_list = { key: 'lookup', actions: {
     async lookup_list_get_results(params) { calls.push(params); return []; },
@@ -559,22 +561,22 @@ test('V3 preserves explicit document inputs and skips retrieval for supplied res
   };
   const post_process = load_post_process('post_process', 'v3/list.js');
   await post_process.call(component, lookup_list, create_element(), params);
-  t.deepEqual(calls, [{
+  assert.deepEqual(calls, [{
     query: undefined, hypothetical_document: params.hypothetical_document,
     results_collection_key: params.results_collection_key, limit: params.limit, filter: params.filter,
   }]);
   await post_process.call(component, lookup_list, create_element(), { ...params, results: [] });
-  t.is(calls.length, 1);
+  assert.equal(calls.length, 1);
 });
 
-test('Normal and explicit HyDE submissions never reuse a presenter document', async t => {
+test('Normal and explicit HyDE submissions never reuse a presenter document', async () => {
   const elements = create_lookup_view_elements({ pro: true });
   const calls = [];
   const view = create_pro_view({
     async lookup_list_get_results_query(params) { calls.push(['query', params]); return []; },
     async lookup_list_generate_hyde(params, context) {
       calls.push(['hyde', params]);
-      t.true(context.is_current());
+      assert.equal(context.is_current(), true);
       return [];
     },
   });
@@ -587,9 +589,9 @@ test('Normal and explicit HyDE submissions never reuse a presenter document', as
   await flush_async();
   elements.query_form.dispatch('submit', { preventDefault() {} });
   await flush_async();
-  t.deepEqual(calls.map(([key]) => key), ['query', 'hyde', 'query']);
+  assert.deepEqual(calls.map(([key]) => key), ['query', 'hyde', 'query']);
   for (const [, params] of calls) {
-    t.deepEqual(params, {
+    assert.deepEqual(params, {
       query: 'intent', limit: undefined, results_collection_key: undefined, filter: undefined,
     });
   }
@@ -622,20 +624,20 @@ async function submit_lookup(elements, query) {
   await flush_async();
 }
 
-test('Top bar renders accessible history, refresh, and fold controls with an enabled menu', async t => {
+test('Top bar renders accessible history, refresh, and fold controls with an enabled menu', async () => {
   const view = create_pro_view({});
   const html = await load_post_process('build_html').call(create_component(), view);
   for (const action of ['history-back', 'history-forward', 'refresh-lookup', 'toggle-expanded']) {
-    t.true(html.includes(`data-action="${action}"\n          disabled`));
+    assert.equal(html.includes(`data-action="${action}"\n          disabled`), true);
   }
-  t.false(html.includes('data-action="open-menu"\n          disabled'));
+  assert.equal(html.includes('data-action="open-menu"\n          disabled'), false);
   for (const icon of ['arrow-left', 'arrow-right', 'refresh-cw', 'unfold-vertical', 'menu']) {
-    t.true(html.includes(`data-icon="${icon}"`));
+    assert.equal(html.includes(`data-icon="${icon}"`), true);
   }
-  t.true(html.includes('aria-label="Previous query"'));
-  t.true(html.includes('aria-label="Next query"'));
-  t.true(html.includes('aria-label="Refresh lookup"'));
-  t.true(html.includes('aria-label="Expand all results"'));
+  assert.equal(html.includes('aria-label="Previous query"'), true);
+  assert.equal(html.includes('aria-label="Next query"'), true);
+  assert.equal(html.includes('aria-label="Refresh lookup"'), true);
+  assert.equal(html.includes('aria-label="Expand all results"'), true);
   const menu_index = html.indexOf('data-action="open-menu"');
   const fold_index = html.indexOf('data-action="toggle-expanded"');
   const refresh_index = html.indexOf('data-action="refresh-lookup"');
@@ -643,15 +645,15 @@ test('Top bar renders accessible history, refresh, and fold controls with an ena
   const back_index = html.indexOf('data-action="history-back"');
   const label_index = html.indexOf('class="lookup-query-label"');
   const form_index = html.indexOf('<form class="lookup-query-form"');
-  t.true(menu_index < fold_index);
-  t.true(fold_index < refresh_index);
-  t.true(refresh_index < back_index);
-  t.true(back_index < forward_index);
-  t.true(forward_index < label_index);
-  t.true(label_index < form_index);
+  assert.equal(menu_index < fold_index, true);
+  assert.equal(fold_index < refresh_index, true);
+  assert.equal(refresh_index < back_index, true);
+  assert.equal(back_index < forward_index, true);
+  assert.equal(forward_index < label_index, true);
+  assert.equal(label_index < form_index, true);
 });
 
-test.serial('Registered Settings and Help stay available before, during, and after a lookup, including errors', async t => {
+test('Registered Settings and Help stay available before, during, and after a lookup, including errors', async t => {
   const elements = create_lookup_view_elements();
   const deferred = create_deferred();
   let should_fail = false;
@@ -661,7 +663,7 @@ test.serial('Registered Settings and Help stay available before, during, and aft
   globalThis.activeWindow = {
     open(url, target) { opened_urls.push({ url, target }); },
   };
-  t.teardown(() => {
+  t.after(() => {
     if (original_window === undefined) delete globalThis.activeWindow;
     else globalThis.activeWindow = original_window;
   });
@@ -687,17 +689,17 @@ test.serial('Registered Settings and Help stay available before, during, and aft
   };
   view.env.build_menu = (key, menu, scope, params) => {
     if (key === 'lookup:list_menu') {
-      t.is(scope, lookup_list);
-      t.is(params.view, view);
+      assert.equal(scope, lookup_list);
+      assert.equal(params.view, view);
     } else {
-      t.is(key, 'lookup:item_view_list_menu');
-      t.is(scope, view);
+      assert.equal(key, 'lookup:item_view_list_menu');
+      assert.equal(scope, view);
     }
     return build_menu(view.env, key, menu, scope, params);
   };
   const build_lookup_list_menu = load_post_process('build_lookup_list_menu', 'v3/list.js', {
     Menu: function (app) {
-      t.is(app, view.app);
+      assert.equal(app, view.app);
       return create_menu();
     },
   });
@@ -705,7 +707,7 @@ test.serial('Registered Settings and Help stay available before, during, and aft
   await load_post_process('post_process', 'item_view.js', {
     build_lookup_list_menu,
     show_menu(menu, event, anchor) {
-      t.is(anchor, elements.menu_button);
+      assert.equal(anchor, elements.menu_button);
       shown_menus.push(menu);
     },
   }).call(create_component(), view, elements.container);
@@ -714,43 +716,43 @@ test.serial('Registered Settings and Help stay available before, during, and aft
     preventDefault() {}, stopPropagation() {},
   });
   open_menu();
-  t.deepEqual(shown_menus[0].items.map(item => item.title), ['Open settings', 'Help']);
-  t.is(shown_menus[0].items[0].icon, 'settings');
-  t.is(shown_menus[0].items[1].icon, 'help-circle');
-  t.deepEqual(shown_menus[0].items.map(item => item._action_key), ['lookup_open_settings', 'lookup_open_help']);
-  t.true(await shown_menus[0].items[0].click());
-  t.true(await shown_menus[0].items[1].click());
-  t.is(settings_calls, 1);
-  t.deepEqual(opened_urls, [{
+  assert.deepEqual(shown_menus[0].items.map(item => item.title), ['Open settings', 'Help']);
+  assert.equal(shown_menus[0].items[0].icon, 'settings');
+  assert.equal(shown_menus[0].items[1].icon, 'help-circle');
+  assert.deepEqual(shown_menus[0].items.map(item => item._action_key), ['lookup_open_settings', 'lookup_open_help']);
+  assert.equal(await shown_menus[0].items[0].click(), true);
+  assert.equal(await shown_menus[0].items[1].click(), true);
+  assert.equal(settings_calls, 1);
+  assert.deepEqual(opened_urls, [{
     url: 'https://smartconnections.app/smart-lookup/getting-started/',
     target: '_external',
   }]);
 
   await submit_lookup(elements, 'pending query');
   open_menu();
-  t.deepEqual(shown_menus[1].items.map(item => item.title), ['Open settings', 'Help']);
-  t.false(elements.menu_button.disabled);
+  assert.deepEqual(shown_menus[1].items.map(item => item.title), ['Open settings', 'Help']);
+  assert.equal(elements.menu_button.disabled, false);
 
   deferred.resolve([{ item: { key: 'Note.md' }, score: 1 }]);
   await flush_async();
   elements.menu_button.dispatch('keydown', {
     key: 'Enter', preventDefault() {}, stopPropagation() {},
   });
-  t.is(shown_menus[2].items[0].title, 'Existing list action');
-  t.true(shown_menus[2].items[1].separator);
-  t.is(shown_menus[2].items[2].title, 'Open settings');
-  t.is(shown_menus[2].items[3].title, 'Help');
+  assert.equal(shown_menus[2].items[0].title, 'Existing list action');
+  assert.equal(shown_menus[2].items[1].separator, true);
+  assert.equal(shown_menus[2].items[2].title, 'Open settings');
+  assert.equal(shown_menus[2].items[3].title, 'Help');
 
   should_fail = true;
   await submit_lookup(elements, 'failing query');
   open_menu();
-  t.true(elements.list_container.inner_html.includes('role="alert"'));
-  t.deepEqual(shown_menus[3].items.map(item => item.title), ['Open settings', 'Help']);
+  assert.equal(elements.list_container.inner_html.includes('role="alert"'), true);
+  assert.deepEqual(shown_menus[3].items.map(item => item.title), ['Open settings', 'Help']);
   await shown_menus[3].items[0].click();
-  t.is(settings_calls, 2);
+  assert.equal(settings_calls, 2);
 });
 
-test('The view menu uses registered placement metadata and dispatches with the view scope', async t => {
+test('The view menu uses registered placement metadata and dispatches with the view scope', async () => {
   const elements = create_lookup_view_elements();
   const view = create_pro_view({});
   const calls = [];
@@ -776,67 +778,67 @@ test('The view menu uses registered placement metadata and dispatches with the v
 
   elements.menu_button.dispatch('click', { preventDefault() {}, stopPropagation() {} });
   const menu = shown_menus[0];
-  t.deepEqual(menu.items.map(item => item.title), ['Lookup docs']);
-  t.is(menu.items[0].icon, 'book-open');
-  t.is(menu.items[0]._menu_key, 'lookup:item_view_list_menu');
-  t.false(menu.items[0].disabled);
-  t.true(await menu.items[0].click());
-  t.is(calls[0].scope, view);
-  t.deepEqual(calls[0].params, {
+  assert.deepEqual(menu.items.map(item => item.title), ['Lookup docs']);
+  assert.equal(menu.items[0].icon, 'book-open');
+  assert.equal(menu.items[0]._menu_key, 'lookup:item_view_list_menu');
+  assert.equal(menu.items[0].disabled, false);
+  assert.equal(await menu.items[0].click(), true);
+  assert.equal(calls[0].scope, view);
+  assert.deepEqual(calls[0].params, {
     event_source: 'menu:lookup:item_view_list_menu:lookup_open_help',
   });
 });
 
-test('History stores item keys and traverses retained results without retrieval or duplicate entries', async t => {
+test('History stores item keys and traverses retained results without retrieval or duplicate entries', async () => {
   const elements = create_lookup_view_elements();
   const calls = [];
   const view = create_pro_view({
     async lookup_list_get_results_query({ query }) { calls.push(query); return []; },
   });
   await load_post_process().call(create_component(), view, elements.container);
-  t.true(elements.back_button.disabled);
-  t.true(elements.forward_button.disabled);
+  assert.equal(elements.back_button.disabled, true);
+  assert.equal(elements.forward_button.disabled, true);
   await submit_lookup(elements, '  first  ');
   await submit_lookup(elements, 'first');
-  t.deepEqual(calls, ['first']);
-  t.true(elements.back_button.disabled);
+  assert.deepEqual(calls, ['first']);
+  assert.equal(elements.back_button.disabled, true);
   await submit_lookup(elements, 'second');
-  t.false(elements.back_button.disabled);
-  t.true(elements.forward_button.disabled);
+  assert.equal(elements.back_button.disabled, false);
+  assert.equal(elements.forward_button.disabled, true);
 
   elements.back_button.dispatch('click');
   await flush_async();
-  t.is(elements.query_input.value, 'first');
-  t.true(elements.back_button.disabled);
-  t.false(elements.forward_button.disabled);
+  assert.equal(elements.query_input.value, 'first');
+  assert.equal(elements.back_button.disabled, true);
+  assert.equal(elements.forward_button.disabled, false);
   elements.back_button.dispatch('click');
-  t.deepEqual(calls, ['first', 'second']);
+  assert.deepEqual(calls, ['first', 'second']);
   elements.forward_button.dispatch('click');
   await flush_async();
-  t.is(elements.query_input.value, 'second');
-  t.deepEqual(calls, ['first', 'second']);
-  t.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:second']);
-  t.is(view.query_history.index, 1);
-  t.true(elements.forward_button.disabled);
+  assert.equal(elements.query_input.value, 'second');
+  assert.deepEqual(calls, ['first', 'second']);
+  assert.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:second']);
+  assert.equal(view.query_history.index, 1);
+  assert.equal(elements.forward_button.disabled, true);
 });
 
-test('A new query after Back replaces only the forward history branch', async t => {
+test('A new query after Back replaces only the forward history branch', async () => {
   const elements = create_lookup_view_elements();
   const view = create_pro_view({ async lookup_list_get_results_query() { return []; } });
   await load_post_process().call(create_component(), view, elements.container);
   for (const query of ['first', 'second', 'third']) await submit_lookup(elements, query);
   elements.back_button.dispatch('click');
   await flush_async();
-  t.false(elements.forward_button.disabled);
+  assert.equal(elements.forward_button.disabled, false);
   await submit_lookup(elements, 'replacement');
-  t.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:second', 'lookup:replacement']);
-  t.is(view.query_history.index, 2);
-  t.true(elements.forward_button.disabled);
+  assert.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:second', 'lookup:replacement']);
+  assert.equal(view.query_history.index, 2);
+  assert.equal(elements.forward_button.disabled, true);
   await submit_lookup(elements, '   ');
-  t.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:second', 'lookup:replacement']);
+  assert.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:second', 'lookup:replacement']);
 });
 
-test('History survives rerenders of the same view but not a new view instance', async t => {
+test('History survives rerenders of the same view but not a new view instance', async () => {
   const elements = create_lookup_view_elements();
   const view = create_pro_view({ async lookup_list_get_results_query() { return []; } });
   const post_process = load_post_process();
@@ -850,18 +852,18 @@ test('History survives rerenders of the same view but not a new view instance', 
   const rerendered = create_lookup_view_elements();
   await post_process.call(create_component(), view, rerendered.container);
   await flush_async();
-  t.is(rerendered.query_input.value, 'opening query');
-  t.deepEqual(view.query_history.keys, ['lookup:opening query', 'lookup:second']);
-  t.false(rerendered.forward_button.disabled);
+  assert.equal(rerendered.query_input.value, 'opening query');
+  assert.deepEqual(view.query_history.keys, ['lookup:opening query', 'lookup:second']);
+  assert.equal(rerendered.forward_button.disabled, false);
   const new_view = create_pro_view({});
   const fresh = create_lookup_view_elements();
   await post_process.call(create_component(), new_view, fresh.container);
-  t.deepEqual(new_view.query_history.keys, []);
-  t.is(new_view.query_history.index, -1);
-  t.is(fresh.query_input.value, '');
+  assert.deepEqual(new_view.query_history.keys, []);
+  assert.equal(new_view.query_history.index, -1);
+  assert.equal(fresh.query_input.value, '');
 });
 
-test('History navigation cancels a pending automatic submission', async t => {
+test('History navigation cancels a pending automatic submission', async () => {
   const elements = create_lookup_view_elements();
   const calls = [];
   let pending_submit = null;
@@ -880,16 +882,16 @@ test('History navigation cancels a pending automatic submission', async t => {
   elements.auto_submit_input.checked = true;
   elements.query_input.value = 'unsubmitted draft';
   elements.query_input.dispatch('input');
-  t.is(typeof pending_submit, 'function');
+  assert.equal(typeof pending_submit, 'function');
   elements.back_button.dispatch('click');
   await flush_async();
-  t.is(pending_submit, null);
-  t.is(elements.query_input.value, 'first');
-  t.deepEqual(calls, ['first', 'second']);
-  t.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:second']);
+  assert.equal(pending_submit, null);
+  assert.equal(elements.query_input.value, 'first');
+  assert.deepEqual(calls, ['first', 'second']);
+  assert.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:second']);
 });
 
-test('A pending result cannot overwrite a query selected from history', async t => {
+test('A pending result cannot overwrite a query selected from history', async () => {
   const elements = create_lookup_view_elements();
   const deferred = create_deferred();
   const view = create_pro_view({
@@ -904,14 +906,14 @@ test('A pending result cannot overwrite a query selected from history', async t 
   await flush_async();
   deferred.resolve(['stale']);
   await flush_async();
-  t.is(elements.query_input.value, 'first');
-  t.deepEqual(elements.list_container.children, [['first']]);
-  t.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:pending']);
-  t.is(view.env.lookup_lists.get('lookup:pending').results, null);
-  t.is(view.query_history.index, 0);
+  assert.equal(elements.query_input.value, 'first');
+  assert.deepEqual(elements.list_container.children, [['first']]);
+  assert.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:pending']);
+  assert.equal(view.env.lookup_lists.get('lookup:pending').results, null);
+  assert.equal(view.query_history.index, 0);
 });
 
-test('History restores final HyDE results without invoking query or generation actions', async t => {
+test('History restores final HyDE results without invoking query or generation actions', async () => {
   const elements = create_lookup_view_elements({ pro: true });
   const calls = [];
   const view = create_pro_view({
@@ -927,15 +929,15 @@ test('History restores final HyDE results without invoking query or generation a
   await flush_async();
   elements.forward_button.dispatch('click');
   await flush_async();
-  t.deepEqual(calls, [
+  assert.deepEqual(calls, [
     ['query', 'first'], ['hyde', 'generated'],
   ]);
-  t.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:generated']);
-  t.deepEqual(elements.list_container.children, [['final-hyde-results']]);
-  t.deepEqual(view.env.lookup_lists.get('lookup:generated').results, ['final-hyde-results']);
+  assert.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:generated']);
+  assert.deepEqual(elements.list_container.children, [['final-hyde-results']]);
+  assert.deepEqual(view.env.lookup_lists.get('lookup:generated').results, ['final-hyde-results']);
 });
 
-test('Fold toggles all local results and carries the selection into subsequent queries without saving settings', async t => {
+test('Fold toggles all local results and carries the selection into subsequent queries without saving settings', async () => {
   const elements = create_lookup_view_elements();
   const result_elements = [create_element(), create_element()];
   const outside_result = create_element();
@@ -959,44 +961,44 @@ test('Fold toggles all local results and carries the selection into subsequent q
     return create_element();
   };
   await load_post_process().call(create_component(), view, elements.container);
-  t.true(elements.fold_button.disabled);
+  assert.equal(elements.fold_button.disabled, true);
   await submit_lookup(elements, 'first');
-  t.false(elements.fold_button.disabled);
+  assert.equal(elements.fold_button.disabled, false);
   elements.fold_button.dispatch('click');
-  t.true(result_elements.every(element => !element.classList.contains('sc-collapsed')));
-  t.true(outside_result.classList.contains('sc-collapsed'));
-  t.is(elements.fold_button.attributes['aria-label'], 'Collapse all results');
-  t.true(elements.fold_button.inner_html.includes('data-icon="fold-vertical"'));
-  t.is(retrieval_calls, 1);
-  t.false(settings.expanded_view);
+  assert.equal(result_elements.every(element => !element.classList.contains('sc-collapsed')), true);
+  assert.equal(outside_result.classList.contains('sc-collapsed'), true);
+  assert.equal(elements.fold_button.attributes['aria-label'], 'Collapse all results');
+  assert.equal(elements.fold_button.inner_html.includes('data-icon="fold-vertical"'), true);
+  assert.equal(retrieval_calls, 1);
+  assert.equal(settings.expanded_view, false);
 
   await submit_lookup(elements, 'second');
-  t.true(render_params.lookup_settings.expanded_view);
-  t.is(render_params.lookup_settings.components, settings.components);
+  assert.equal(render_params.lookup_settings.expanded_view, true);
+  assert.equal(render_params.lookup_settings.components, settings.components);
   elements.fold_button.dispatch('click');
-  t.true(result_elements.every(element => element.classList.contains('sc-collapsed')));
-  t.is(elements.fold_button.attributes.title, 'Expand all results');
-  t.true(elements.fold_button.inner_html.includes('data-icon="unfold-vertical"'));
-  t.is(retrieval_calls, 2);
-  t.false(settings.expanded_view);
+  assert.equal(result_elements.every(element => element.classList.contains('sc-collapsed')), true);
+  assert.equal(elements.fold_button.attributes.title, 'Expand all results');
+  assert.equal(elements.fold_button.inner_html.includes('data-icon="unfold-vertical"'), true);
+  assert.equal(retrieval_calls, 2);
+  assert.equal(settings.expanded_view, false);
 });
 
-test('Fold honors an expanded settings override and stays disabled for empty results', async t => {
+test('Fold honors an expanded settings override and stays disabled for empty results', async () => {
   const elements = create_lookup_view_elements();
   const settings = { expanded_view: true };
   const view = create_pro_view({ async lookup_list_get_results_query() { return []; } });
   view.env.lookup_lists.settings = { expanded_view: false };
   await load_post_process().call(create_component(), view, elements.container, { lookup_settings: settings });
   await submit_lookup(elements, 'no matches');
-  t.true(elements.fold_button.disabled);
-  t.is(elements.fold_button.attributes['aria-label'], 'Collapse all results');
+  assert.equal(elements.fold_button.disabled, true);
+  assert.equal(elements.fold_button.attributes['aria-label'], 'Collapse all results');
   elements.fold_button.dispatch('click');
-  t.true(settings.expanded_view);
-  t.is(elements.fold_button.attributes['aria-label'], 'Collapse all results');
-  t.false(elements.menu_button.disabled);
+  assert.equal(settings.expanded_view, true);
+  assert.equal(elements.fold_button.attributes['aria-label'], 'Collapse all results');
+  assert.equal(elements.menu_button.disabled, false);
 });
 
-test('Disposing the presenter cancels queued queries and invalidates pending results', async t => {
+test('Disposing the presenter cancels queued queries and invalidates pending results', async () => {
   const elements = create_lookup_view_elements();
   const deferred = create_deferred();
   let pending_submit = null;
@@ -1012,7 +1014,7 @@ test('Disposing the presenter cancels queued queries and invalidates pending res
   elements.container.dispose();
   deferred.resolve(['stale']);
   await flush_async();
-  t.deepEqual(elements.list_container.children, []);
+  assert.deepEqual(elements.list_container.children, []);
 
   const queued = create_lookup_view_elements();
   const next_view = create_pro_view({});
@@ -1026,13 +1028,13 @@ test('Disposing the presenter cancels queued queries and invalidates pending res
   queued.auto_submit_input.checked = true;
   queued.query_input.value = 'queued query';
   queued.query_input.dispatch('input');
-  t.is(typeof pending_submit, 'function');
+  assert.equal(typeof pending_submit, 'function');
   queued.container.dispose();
-  t.is(pending_submit, null);
-  t.deepEqual(next_view.query_history.keys, []);
+  assert.equal(pending_submit, null);
+  assert.deepEqual(next_view.query_history.keys, []);
 });
 
-test('Navigation and rerender read item-owned results without loading the model or writing the cache', async t => {
+test('Navigation and rerender read item-owned results without loading the model or writing the cache', async () => {
   const elements = create_lookup_view_elements();
   const first_results = [{ item: { key: 'First.md' }, score: 0.8 }];
   const second_results = [{ item: { key: 'Second.md' }, score: 0.7 }];
@@ -1048,30 +1050,30 @@ test('Navigation and rerender read item-owned results without loading the model 
   await submit_lookup(elements, 'first');
   await submit_lookup(elements, 'second');
   const first_list = view.env.lookup_lists.get(view.query_history.keys[0]);
-  t.is(first_list.data.query, 'first');
-  t.is(first_list.results, first_results);
-  t.deepEqual(Object.keys(view.query_history).sort(), ['index', 'keys']);
+  assert.equal(first_list.data.query, 'first');
+  assert.equal(first_list.results, first_results);
+  assert.deepEqual(Object.keys(view.query_history).sort(), ['index', 'keys']);
   Object.defineProperty(first_list, 'results', {
     get() { return first_results; },
-    set() { t.fail('History must not write retained results.'); },
+    set() { assert.fail('History must not write retained results.'); },
   });
   view.env.smart_sources.embed_model = {
     is_loaded: false,
-    async load_background() { t.fail('History must not load a model.'); },
+    async load_background() { assert.fail('History must not load a model.'); },
   };
   elements.back_button.dispatch('click');
   await flush_async();
-  t.is(elements.list_container.children[0], first_results);
+  assert.equal(elements.list_container.children[0], first_results);
   elements.container.dispose();
   const rerendered = create_lookup_view_elements();
   await post_process.call(create_component(), view, rerendered.container);
   await flush_async();
-  t.is(rerendered.list_container.children[0], first_results);
-  t.is(rerendered.query_input.value, 'first');
-  t.is(retrieval_calls, 2);
+  assert.equal(rerendered.list_container.children[0], first_results);
+  assert.equal(rerendered.query_input.value, 'first');
+  assert.equal(retrieval_calls, 2);
 });
 
-test('Refresh reuses the selected key, cancels duplicate clicks, and preserves forward history', async t => {
+test('Refresh reuses the selected key, cancels duplicate clicks, and preserves forward history', async () => {
   const elements = create_lookup_view_elements();
   const deferred = create_deferred();
   const calls = [];
@@ -1082,34 +1084,34 @@ test('Refresh reuses the selected key, cancels duplicate clicks, and preserves f
     },
   });
   await load_post_process().call(create_component(), view, elements.container);
-  t.true(elements.refresh_button.disabled);
+  assert.equal(elements.refresh_button.disabled, true);
   await submit_lookup(elements, 'first');
   await submit_lookup(elements, 'second');
   elements.back_button.dispatch('click');
   await flush_async();
   const first_list = view.env.lookup_lists.get(view.query_history.keys[0]);
   // Refresh must not re-key a historical item, including after a date boundary.
-  view.env.lookup_lists.new_item = () => t.fail('Refresh must reuse the selected item.');
+  view.env.lookup_lists.new_item = () => assert.fail('Refresh must reuse the selected item.');
   elements.refresh_button.dispatch('click');
   elements.refresh_button.dispatch('click');
-  t.true(elements.refresh_button.disabled);
-  t.deepEqual(calls, ['first', 'second', 'first']);
-  t.is(view.query_history.index, 0);
-  t.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:second']);
-  t.false(elements.forward_button.disabled);
+  assert.equal(elements.refresh_button.disabled, true);
+  assert.deepEqual(calls, ['first', 'second', 'first']);
+  assert.equal(view.query_history.index, 0);
+  assert.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:second']);
+  assert.equal(elements.forward_button.disabled, false);
   deferred.resolve([]);
   await flush_async();
-  t.false(elements.refresh_button.disabled);
-  t.deepEqual(first_list.results, []);
+  assert.equal(elements.refresh_button.disabled, false);
+  assert.deepEqual(first_list.results, []);
   elements.forward_button.dispatch('click');
   await flush_async();
   elements.back_button.dispatch('click');
   await flush_async();
-  t.is(elements.list_container.children[0], first_list.results);
-  t.is(calls.length, 3);
+  assert.equal(elements.list_container.children[0], first_list.results);
+  assert.equal(calls.length, 3);
 });
 
-test('Refresh explicitly replaces retained HyDE results with query-only results', async t => {
+test('Refresh explicitly replaces retained HyDE results with query-only results', async () => {
   const elements = create_lookup_view_elements({ pro: true });
   const calls = [];
   const view = create_pro_view({
@@ -1122,15 +1124,15 @@ test('Refresh explicitly replaces retained HyDE results with query-only results'
   await flush_async();
   elements.refresh_button.dispatch('click');
   await flush_async();
-  t.deepEqual(calls.map(([key]) => key), ['hyde', 'query']);
-  t.deepEqual(calls[1][1], {
+  assert.deepEqual(calls.map(([key]) => key), ['hyde', 'query']);
+  assert.deepEqual(calls[1][1], {
     query: 'intent', limit: undefined, results_collection_key: undefined, filter: undefined,
   });
-  t.deepEqual(view.query_history.keys, ['lookup:intent']);
-  t.deepEqual(view.env.lookup_lists.get('lookup:intent').results, ['refreshed']);
+  assert.deepEqual(view.query_history.keys, ['lookup:intent']);
+  assert.deepEqual(view.env.lookup_lists.get('lookup:intent').results, ['refreshed']);
 });
 
-test('A failed refresh preserves retained results and permits an explicit retry', async t => {
+test('A failed refresh preserves retained results and permits an explicit retry', async () => {
   const elements = create_lookup_view_elements();
   let fail_next = false;
   let results = ['original'];
@@ -1149,24 +1151,24 @@ test('A failed refresh preserves retained results and permits an explicit retry'
   fail_next = true;
   elements.refresh_button.dispatch('click');
   await flush_async();
-  t.true(elements.list_container.inner_html.includes('role="alert"'));
-  t.is(first_list.results, results);
-  t.false(elements.refresh_button.disabled);
+  assert.equal(elements.list_container.inner_html.includes('role="alert"'), true);
+  assert.equal(first_list.results, results);
+  assert.equal(elements.refresh_button.disabled, false);
   elements.forward_button.dispatch('click');
   await flush_async();
   elements.back_button.dispatch('click');
   await flush_async();
-  t.is(elements.list_container.children[0], results);
+  assert.equal(elements.list_container.children[0], results);
   fail_next = false;
   results = ['retry'];
   elements.refresh_button.dispatch('click');
   await flush_async();
-  t.is(first_list.results, results);
-  t.is(elements.list_container.children[0], results);
-  t.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:second']);
+  assert.equal(first_list.results, results);
+  assert.equal(elements.list_container.children[0], results);
+  assert.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:second']);
 });
 
-test('History entries without retained results wait for Refresh instead of silently retrieving', async t => {
+test('History entries without retained results wait for Refresh instead of silently retrieving', async () => {
   const elements = create_lookup_view_elements();
   const calls = [];
   let fail_next = true;
@@ -1184,19 +1186,19 @@ test('History entries without retained results wait for Refresh instead of silen
   await flush_async();
   elements.forward_button.dispatch('click');
   await flush_async();
-  t.is(elements.query_input.value, 'failed');
-  t.true(elements.list_container.inner_html.includes('No retained results'));
-  t.false(elements.refresh_button.disabled);
-  t.deepEqual(calls, ['first', 'failed']);
+  assert.equal(elements.query_input.value, 'failed');
+  assert.equal(elements.list_container.inner_html.includes('No retained results'), true);
+  assert.equal(elements.refresh_button.disabled, false);
+  assert.deepEqual(calls, ['first', 'failed']);
   fail_next = false;
   elements.refresh_button.dispatch('click');
   await flush_async();
-  t.deepEqual(calls, ['first', 'failed', 'failed']);
-  t.deepEqual(view.env.lookup_lists.get('lookup:failed').results, []);
-  t.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:failed']);
+  assert.deepEqual(calls, ['first', 'failed', 'failed']);
+  assert.deepEqual(view.env.lookup_lists.get('lookup:failed').results, []);
+  assert.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:failed']);
 });
 
-test('A stale refresh cannot replace an item cache after navigating away and back', async t => {
+test('A stale refresh cannot replace an item cache after navigating away and back', async () => {
   const elements = create_lookup_view_elements();
   const deferred = create_deferred();
   const original = ['original'];
@@ -1217,11 +1219,11 @@ test('A stale refresh cannot replace an item cache after navigating away and bac
   await flush_async();
   deferred.resolve(['stale']);
   await flush_async();
-  t.is(view.env.lookup_lists.get('lookup:first').results, original);
-  t.is(elements.list_container.children[0], original);
+  assert.equal(view.env.lookup_lists.get('lookup:first').results, original);
+  assert.equal(elements.list_container.children[0], original);
 });
 
-test('A stale result renderer cannot commit a refreshed cache after history navigation', async t => {
+test('A stale result renderer cannot commit a refreshed cache after history navigation', async () => {
   const elements = create_lookup_view_elements();
   const deferred = create_deferred();
   const original = ['original'];
@@ -1239,18 +1241,18 @@ test('A stale result renderer cannot commit a refreshed cache after history navi
   results = refreshed;
   elements.refresh_button.dispatch('click');
   await flush_async();
-  t.is(view.env.lookup_lists.get('lookup:first').results, original);
+  assert.equal(view.env.lookup_lists.get('lookup:first').results, original);
   elements.forward_button.dispatch('click');
   await flush_async();
   elements.back_button.dispatch('click');
   await flush_async();
   deferred.resolve(refreshed);
   await flush_async();
-  t.is(view.env.lookup_lists.get('lookup:first').results, original);
-  t.is(elements.list_container.children[0], original);
+  assert.equal(view.env.lookup_lists.get('lookup:first').results, original);
+  assert.equal(elements.list_container.children[0], original);
 });
 
-test('A slow history renderer cannot replace a later selected item', async t => {
+test('A slow history renderer cannot replace a later selected item', async () => {
   const elements = create_lookup_view_elements();
   const deferred = create_deferred();
   let retrieval_calls = 0;
@@ -1268,12 +1270,12 @@ test('A slow history renderer cannot replace a later selected item', async t => 
   await flush_async();
   deferred.resolve(['first']);
   await flush_async();
-  t.is(elements.query_input.value, 'second');
-  t.deepEqual(elements.list_container.children, [['second']]);
-  t.is(retrieval_calls, 2);
+  assert.equal(elements.query_input.value, 'second');
+  assert.deepEqual(elements.list_container.children, [['second']]);
+  assert.equal(retrieval_calls, 2);
 });
 
-test('Refresh cancels queued auto-submit and stays disabled for an unsubmitted draft', async t => {
+test('Refresh cancels queued auto-submit and stays disabled for an unsubmitted draft', async () => {
   const elements = create_lookup_view_elements();
   const calls = [];
   let pending_submit = null;
@@ -1290,21 +1292,21 @@ test('Refresh cancels queued auto-submit and stays disabled for an unsubmitted d
   await submit_lookup(elements, 'selected');
   elements.auto_submit_input.checked = true;
   elements.auto_submit_input.dispatch('change');
-  t.is(typeof pending_submit, 'function');
+  assert.equal(typeof pending_submit, 'function');
   elements.refresh_button.dispatch('click');
   await flush_async();
-  t.is(pending_submit, null);
-  t.deepEqual(calls, ['selected', 'selected']);
+  assert.equal(pending_submit, null);
+  assert.deepEqual(calls, ['selected', 'selected']);
   elements.query_input.value = 'draft';
   elements.query_input.dispatch('input');
-  t.true(elements.refresh_button.disabled);
+  assert.equal(elements.refresh_button.disabled, true);
   elements.refresh_button.dispatch('click');
-  t.deepEqual(calls, ['selected', 'selected']);
-  t.deepEqual(view.query_history.keys, ['lookup:selected']);
+  assert.deepEqual(calls, ['selected', 'selected']);
+  assert.deepEqual(view.query_history.keys, ['lookup:selected']);
 });
 
 
-test('Repeated visits to one key restore its latest results rather than per-visit snapshots', async t => {
+test('Repeated visits to one key restore its latest results rather than per-visit snapshots', async () => {
   const elements = create_lookup_view_elements();
   let retrieval_calls = 0;
   const view = create_pro_view({
@@ -1314,12 +1316,12 @@ test('Repeated visits to one key restore its latest results rather than per-visi
   await submit_lookup(elements, 'first');
   await submit_lookup(elements, 'second');
   await submit_lookup(elements, 'first');
-  t.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:second', 'lookup:first']);
+  assert.deepEqual(view.query_history.keys, ['lookup:first', 'lookup:second', 'lookup:first']);
   elements.back_button.dispatch('click');
   await flush_async();
   elements.back_button.dispatch('click');
   await flush_async();
-  t.deepEqual(elements.list_container.children, [[3]]);
-  t.is(view.query_history.index, 0);
-  t.is(retrieval_calls, 3);
+  assert.deepEqual(elements.list_container.children, [[3]]);
+  assert.equal(view.query_history.index, 0);
+  assert.equal(retrieval_calls, 3);
 });

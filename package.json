@@ -8,7 +8,7 @@
     "build-dev": "node --env-file=.env esbuild.js",
     "release": "node release.js",
     "prepare-release": "node --env-file=.env releases/run_format_release_notes.js",
-    "test": "npx ava --verbose"
+    "test": "node --test \"src/**/*.test.js\""
   },
   "author": "🌴 Brian (Brian Petro)",
   "license": "SEE LICENSE IN LICENSE",
@@ -22,12 +22,6 @@
   "devDependencies": {
     "esbuild": "^0.25.9",
     "jsbrains": "github:brianpetro/jsbrains#15d39476d88b98319025a6900ddd284c6a8f79b7"
-  },
-  "ava": {
-    "files": [
-      "src/**/*.test.js"
-    ],
-    "require": []
   },
   "workspaces": [
     "../jsbrains/*",

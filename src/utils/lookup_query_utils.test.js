@@ -1,15 +1,27 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { sanitize_query, create_debounced_submit } from './lookup_query_utils.js';
 
-test('sanitize_query trims strings and rejects non-strings', (t) => {
-  t.is(sanitize_query('  hello world  '), 'hello world');
-  t.is(sanitize_query(''), '');
-  t.is(sanitize_query(null), '');
-  t.is(sanitize_query(undefined), '');
-  t.is(sanitize_query(42), '');
+test('sanitize_query trims strings and rejects non-strings', () => {
+  assert.equal(sanitize_query('  hello world  '), 'hello world');
+  assert.equal(sanitize_query(''), '');
+  assert.equal(sanitize_query(null), '');
+  assert.equal(sanitize_query(undefined), '');
+  assert.equal(sanitize_query(42), '');
 });
 
-test('create_debounced_submit executes latest queued value only', async (t) => {
+function use_window_timers(t) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  globalThis.window = { setTimeout, clearTimeout };
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'window', previous);
+    else delete globalThis.window;
+  });
+}
+
+test('create_debounced_submit executes latest queued value only', (t) => {
+  use_window_timers(t);
   const calls = [];
   const submit = create_debounced_submit((value) => {
     calls.push(value);
@@ -18,12 +30,13 @@ test('create_debounced_submit executes latest queued value only', async (t) => {
   submit('first');
   submit('second');
 
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  t.mock.timers.tick(5);
 
-  t.deepEqual(calls, ['second']);
+  assert.deepEqual(calls, ['second']);
 });
 
-test('create_debounced_submit cancel prevents scheduled invocation', async (t) => {
+test('create_debounced_submit cancel prevents scheduled invocation', (t) => {
+  use_window_timers(t);
   const calls = [];
   const submit = create_debounced_submit((value) => {
     calls.push(value);
@@ -32,7 +45,7 @@ test('create_debounced_submit cancel prevents scheduled invocation', async (t) =
   submit('will-cancel');
   submit.cancel();
 
-  await new Promise((resolve) => setTimeout(resolve, 25));
+  t.mock.timers.tick(10);
 
-  t.deepEqual(calls, []);
+  assert.deepEqual(calls, []);
 });

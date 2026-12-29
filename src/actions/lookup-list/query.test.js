@@ -1,7 +1,8 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { lookup_list_query, tool } from './query.js';
 
-test('lookup_list_query creates a Lookup List and returns transport-neutral results', async (t) => {
+test('lookup_list_query creates a Lookup List and returns transport-neutral results', async () => {
   const lookup_list = {
     key: '2026-07-28+alpha',
     data: {
@@ -9,7 +10,7 @@ test('lookup_list_query creates a Lookup List and returns transport-neutral resu
     },
     actions: {
       async lookup_list_get_results_query(params) {
-        t.deepEqual(params, {
+        assert.deepEqual(params, {
           query: 'project alpha',
         });
         return [
@@ -26,14 +27,14 @@ test('lookup_list_query creates a Lookup List and returns transport-neutral resu
   };
   const collection = {
     new_item(params) {
-      t.deepEqual(params, {
+      assert.deepEqual(params, {
         query: 'project alpha',
       });
       return lookup_list;
     },
   };
 
-  t.deepEqual(
+  assert.deepEqual(
     await lookup_list_query.call(collection, {
       query: 'project alpha',
     }),
@@ -53,6 +54,6 @@ test('lookup_list_query creates a Lookup List and returns transport-neutral resu
   );
 });
 
-test('lookup_list_query is not exposed as a second public tool', (t) => {
-  t.false(tool);
+test('lookup_list_query is not exposed as a second public tool', () => {
+  assert.equal(tool, false);
 });

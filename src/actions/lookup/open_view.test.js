@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import {
   register_command_actions,
 } from 'obsidian-smart-env/src/utils/command_actions.js';
@@ -51,7 +52,7 @@ function create_menu() {
   };
 }
 
-test('lookup_open_view forwards a normalized query to the Lookup view', (t) => {
+test('lookup_open_view forwards a normalized query to the Lookup view', () => {
   const calls = [];
   const plugin = {
     open_lookup_view(params) {
@@ -59,27 +60,27 @@ test('lookup_open_view forwards a normalized query to the Lookup view', (t) => {
     },
   };
 
-  t.true(lookup_open_view.call({}, {
+  assert.equal(lookup_open_view.call({}, {
     active: false,
     event_source: 'test',
     plugin,
     query: '  selected text  ',
-  }));
-  t.deepEqual(calls, [{
+  }), true);
+  assert.deepEqual(calls, [{
     active: false,
     event_source: 'test',
     query: 'selected text',
   }]);
 
-  t.true(lookup_open_view.call({}, {
+  assert.equal(lookup_open_view.call({}, {
     event_source: 'open-only',
     plugin,
-  }));
-  t.deepEqual(calls[1], {});
-  t.false(lookup_open_view.call({}, { query: 'selected text' }));
+  }), true);
+  assert.deepEqual(calls[1], {});
+  assert.equal(lookup_open_view.call({}, { query: 'selected text' }), false);
 });
 
-test('selection command adapts highlighted editor text to lookup_open_view', (t) => {
+test('selection command adapts highlighted editor text to lookup_open_view', () => {
   const command = commands[LOOKUP_SELECTION_COMMAND_ID];
   const editor = {
     getSelection() {
@@ -87,21 +88,21 @@ test('selection command adapts highlighted editor text to lookup_open_view', (t)
     },
   };
 
-  t.is(command.context, 'editor');
-  t.true(command.register_when({ plugin: smart_lookup_plugin }));
-  t.false(command.register_when({ plugin: other_plugin }));
-  t.deepEqual(command.params({
+  assert.equal(command.context, 'editor');
+  assert.equal(command.register_when({ plugin: smart_lookup_plugin }), true);
+  assert.equal(command.register_when({ plugin: other_plugin }), false);
+  assert.deepEqual(command.params({
     editor,
     plugin: smart_lookup_plugin,
   }), {
     plugin: smart_lookup_plugin,
     query: 'highlighted text',
   });
-  t.true(command.when({ params: { query: 'highlighted text' } }));
-  t.false(command.when({ params: { query: '' } }));
+  assert.equal(command.when({ params: { query: 'highlighted text' } }), true);
+  assert.equal(command.when({ params: { query: '' } }), false);
 });
 
-test('configured command connector opens Lookup with the selected query', (t) => {
+test('configured command connector opens Lookup with the selected query', () => {
   const opened = [];
   const registered_commands = [];
   const env = {
@@ -140,18 +141,18 @@ test('configured command connector opens Lookup with the selected query', (t) =>
     },
   };
 
-  t.is(typeof command?.editorCheckCallback, 'function');
-  t.true(command.editorCheckCallback(true, editor, {}));
-  t.deepEqual(opened, []);
+  assert.equal(typeof command?.editorCheckCallback, 'function');
+  assert.equal(command.editorCheckCallback(true, editor, {}), true);
+  assert.deepEqual(opened, []);
 
-  t.true(command.editorCheckCallback(false, editor, {}));
-  t.deepEqual(opened, [{
+  assert.equal(command.editorCheckCallback(false, editor, {}), true);
+  assert.deepEqual(opened, [{
     event_source: 'command:smart-lookup:smart-lookup-selection',
     query: 'selected query',
   }]);
 });
 
-test('selection editor menu opens Lookup with the highlighted query', async (t) => {
+test('selection editor menu opens Lookup with the highlighted query', async () => {
   const opened = [];
   const env = {
     config: {
@@ -181,19 +182,19 @@ test('selection editor menu opens Lookup with the highlighted query', async (t) 
   );
   build(menu, '  highlighted text  ');
 
-  t.is(menu.items.length, 1);
-  t.is(menu.items[0].title, 'Search selection with Smart Lookup');
-  t.is(menu.items[0].icon, 'smart-lookup');
-  t.false(menu.items[0].disabled);
+  assert.equal(menu.items.length, 1);
+  assert.equal(menu.items[0].title, 'Search selection with Smart Lookup');
+  assert.equal(menu.items[0].icon, 'smart-lookup');
+  assert.equal(menu.items[0].disabled, false);
 
   await menu.items[0].click();
 
-  t.deepEqual(opened, [{
+  assert.deepEqual(opened, [{
     event_source: 'menu:obsidian:editor-menu:lookup_open_view',
     query: 'highlighted text',
   }]);
 
   const empty_menu = create_menu();
   build(empty_menu, '  ');
-  t.is(empty_menu.items.length, 0);
+  assert.equal(empty_menu.items.length, 0);
 });
